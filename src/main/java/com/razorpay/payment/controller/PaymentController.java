@@ -23,7 +23,7 @@ import lombok.RequiredArgsConstructor;
 public class PaymentController {
 	
 	private final PaymentService paymentService;
-	UUID merchantId = UUID.fromString("");      //Auth Token
+	UUID merchantId = UUID.fromString("f8cb94ee-ae70-4d41-b60e-bf0a9c4fc9db");      //Auth Token
 	
 	@PostMapping
 	public ResponseEntity<PaymentResponse> initiate(@Valid @RequestBody PaymentInitRequest request){

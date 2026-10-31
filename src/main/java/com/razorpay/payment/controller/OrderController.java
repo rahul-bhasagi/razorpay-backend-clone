@@ -22,8 +22,7 @@ import lombok.RequiredArgsConstructor;
 public class OrderController {
 	
 	private final OrderService orderService;
-//	UUID merchantId = UUID.fromString("1234577878");
-	UUID merchantId ;
+	UUID merchantId = UUID.fromString("f8cb94ee-ae70-4d41-b60e-bf0a9c4fc9db");
 	
 	
 	@PostMapping

@@ -7,7 +7,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.razorpay.merchant.dto.request.LoginRequest;
 import com.razorpay.merchant.dto.request.MerchantSignUpRequest;
+import com.razorpay.merchant.dto.response.LoginResponse;
 import com.razorpay.merchant.dto.response.MerchantResponse;
 import com.razorpay.merchant.service.AuthService;
 
@@ -25,5 +27,11 @@ public class AuthController {
 	public ResponseEntity<MerchantResponse> signUp(@RequestBody @Valid MerchantSignUpRequest signUpRequest) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(
 				authService.signUp(signUpRequest));
+	}
+	
+	@PostMapping("/login")
+	public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+		return ResponseEntity.status(HttpStatus.OK).body(
+				authService.login(request));
 	}
 }

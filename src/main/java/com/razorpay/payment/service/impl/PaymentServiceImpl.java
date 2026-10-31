@@ -54,6 +54,7 @@ public class PaymentServiceImpl implements PaymentService {
 		order.setAttempts(order.getAttempts() + 1);
 
 		Payment payment = Payment.builder().order(order).merchantId(merchantId).amount(order.getAmount())
+				.idempotencyKey(UUID.randomUUID().toString())
 				.paymentStatus(PaymentStatus.CREATED).paymentMethod(request.method())
 				.methodDetails(request.methodDetails()).build();
 
@@ -73,10 +74,10 @@ public class PaymentServiceImpl implements PaymentService {
              payment.setErrorDescription(failure.errorDescription());
          }
          case PaymentResult.Success success -> {
-             
+        	 log.warn("Invalid state");
+             return null;
          }
      }
-
 
 		payment = paymentRepository.save(payment);
 		orderRepository.save(order);
@@ -84,7 +85,6 @@ public class PaymentServiceImpl implements PaymentService {
 		 //TODO: send outbox kafka event
 		
 		return paymentMapper.toResponse(payment);
-		
 		
 	}
 

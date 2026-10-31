@@ -33,6 +33,7 @@ public class BankCallbackSimulator {
 		List<Payment> candidates = paymentRepository
 				.findByPaymentStatusAndCreatedAtBefore(PaymentStatus.AUTHORIZING,
 				globalWindow);
+		log.info("Simulating payments for {} payments ", candidates.size());
 		
 		if (candidates.isEmpty()) return;
 
