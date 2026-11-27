@@ -17,41 +17,40 @@ import org.springframework.web.bind.annotation.RestController;
 import com.razorpay.merchant.dto.request.CreateApiKeyRequest;
 import com.razorpay.merchant.dto.response.ApiKeyCreateResponse;
 import com.razorpay.merchant.dto.response.ApiKeyResponse;
+import com.razorpay.merchant.security.MerchantContext;
 import com.razorpay.merchant.service.ApiKeyService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/v1/merchants/{merchantId}/api-keys")
+@RequestMapping("/v1/merchants/api-keys")
 @RequiredArgsConstructor
 public class ApiKeyController {
 	
 	private final ApiKeyService apiKeyService;
+	private final MerchantContext merchantContext;
 	
 	@PostMapping
-	public ResponseEntity<ApiKeyCreateResponse> create(@PathVariable UUID merchantId,
-								    @Valid @RequestBody CreateApiKeyRequest request){
+	public ResponseEntity<ApiKeyCreateResponse> create(@Valid @RequestBody CreateApiKeyRequest request){
 		return ResponseEntity.status(HttpStatus.CREATED)
-				.body(apiKeyService.create(merchantId,request));
+				.body(apiKeyService.create(merchantContext.getMerchantId(),request));
 	}
 	
 	@GetMapping
-	public ResponseEntity<List<ApiKeyResponse>> listByMerchant(@PathVariable UUID merchantId){
-		return ResponseEntity.ok(apiKeyService.listByMerchant(merchantId));
+	public ResponseEntity<List<ApiKeyResponse>> listByMerchant(){
+		return ResponseEntity.ok(apiKeyService.listByMerchant(merchantContext.getMerchantId()));
 	}
 	
-	@DeleteMapping("/")
-	public ResponseEntity<Void> revoke(@PathVariable UUID merchantId, @PathVariable UUID keyId){
-		apiKeyService.revoke(merchantId, keyId);
+	@DeleteMapping("/keyId")
+	public ResponseEntity<Void> revoke(@PathVariable UUID keyId){
+		apiKeyService.revoke(merchantContext.getMerchantId(), keyId);
 		return ResponseEntity.noContent().build();
 	}
 	
 	@PostMapping("/{keyId}/rotate")
-	public ResponseEntity<ApiKeyCreateResponse> rotateKeyKey(
-			@PathVariable("merchantId") UUID merchantId, 
-			@PathVariable("keyId") UUID keyId){
-		return ResponseEntity.ok(apiKeyService.rotate(merchantId, keyId));
+	public ResponseEntity<ApiKeyCreateResponse> rotateKeyKey(@PathVariable("keyId") UUID keyId){
+		return ResponseEntity.ok(apiKeyService.rotate(merchantContext.getMerchantId(), keyId));
 	}
 	
 }

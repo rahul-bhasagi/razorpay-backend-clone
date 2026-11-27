@@ -20,7 +20,7 @@ public class JwtUtil {
 	@Value("${jwt.secret-key}")
 	private String secretKey;
 	
-	private SecretKey getSecretKey() {
+	private SecretKey getSecretKey() {    
         return Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
     }
 	
@@ -44,6 +44,15 @@ public class JwtUtil {
 				.parseSignedClaims(accessToken)
 				.getPayload();
 	}
+	
+	public String extractRole(Claims claims) {
+        return claims.get("role", String.class);
+    }
+	
+	public String extractMerchantId(Claims claims) {
+        return claims.get("merchant_id", String.class);
+    }
+
 
 }
 

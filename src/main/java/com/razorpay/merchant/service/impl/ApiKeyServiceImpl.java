@@ -5,11 +5,13 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.razorpay.common.exception.ResourceNotFoundException;
 import com.razorpay.common.util.RandomizerUtil;
+import com.razorpay.merchant.cache.ApiKeyCache;
 import com.razorpay.merchant.dto.request.CreateApiKeyRequest;
 import com.razorpay.merchant.dto.response.ApiKeyCreateResponse;
 import com.razorpay.merchant.dto.response.ApiKeyResponse;
@@ -32,6 +34,9 @@ public class ApiKeyServiceImpl implements ApiKeyService {
 	private final MerchantRepository merchantRepository;
 	private final ApiKeyRepository apiKeyRepository;
 	private final ApiKeyMapper apiKeyMapper;
+	private final BCryptPasswordEncoder BCRYPT = new BCryptPasswordEncoder();
+	
+	private final ApiKeyCache apiKeyCache;
 	
 	@Override
 	@Transactional
@@ -42,8 +47,12 @@ public class ApiKeyServiceImpl implements ApiKeyService {
 		String keyId = "rzp_" + request.environment().name().toLowerCase() + "_" + RandomizerUtil.randomBase64(12);
 		String rawSecret = RandomizerUtil.randomBase64(20);
 
-		ApiKey apiKey = ApiKey.builder().merchant(merchat).keyId(keyId).keySecretHash(rawSecret)  //hash raw secret
-				.environment(request.environment()).build();
+		ApiKey apiKey = ApiKey.builder()
+				.merchant(merchat)
+				.keyId(keyId)
+				.keySecretHash(BCRYPT.encode(rawSecret))  
+				.environment(request.environment())
+				.build();
 
 		apiKey = apiKeyRepository.save(apiKey);
 		return new ApiKeyCreateResponse(apiKey.getId(), keyId , rawSecret, request.environment());
@@ -65,6 +74,7 @@ public class ApiKeyServiceImpl implements ApiKeyService {
 		
 		apiKey.setEnabled(false);
 		
+		apiKeyCache.evict(apiKey.getKeyId());
 	}
 
 	@Override
@@ -79,11 +89,14 @@ public class ApiKeyServiceImpl implements ApiKeyService {
 		String newRawSecret = RandomizerUtil.randomBase64(20);
 		
 		apiKey.setPreviousKeySecretHash(apiKey.getKeySecretHash());  
-		apiKey.setKeySecretHash(newRawSecret);				//TODO encode with BcryptPasswordEncoder
+		apiKey.setKeySecretHash(BCRYPT.encode(newRawSecret));		
 		apiKey.setRotatedAt(LocalDateTime.now());
 		apiKey.setGracePeriodExpiresAt(LocalDateTime.now().plusHours(24));
 		
 		apiKey = apiKeyRepository.save(apiKey);
+		
+		apiKeyCache.evict(apiKey.getKeyId());
+		
 		return new ApiKeyCreateResponse(apiKey.getId(), apiKey.getKeyId(), 
 				newRawSecret, apiKey.getEnvironment());
 	}
