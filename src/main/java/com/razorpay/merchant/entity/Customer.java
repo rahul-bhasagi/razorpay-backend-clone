@@ -49,7 +49,7 @@ public class Customer extends BaseEntity{
 	private String email;
 	
 	@Column(nullable = false, length = 20)
-	private String contactNumber;
+	private String phone;
 	
 	private LocalDateTime deletedAt; 
 

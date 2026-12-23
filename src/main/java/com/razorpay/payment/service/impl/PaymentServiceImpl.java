@@ -1,13 +1,16 @@
 package com.razorpay.payment.service.impl;
 
 import com.razorpay.payment.mapper.PaymentMapper;
+import com.razorpay.payment.outbox.OutboxEventPublisher;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.razorpay.common.enums.EventAggregateType;
 import com.razorpay.common.enums.OrderStatus;
 import com.razorpay.common.enums.PaymentEvent;
 import com.razorpay.common.enums.PaymentStatus;
@@ -35,15 +38,20 @@ public class PaymentServiceImpl implements PaymentService {
 
 	private final OrderRepository orderRepository;
 	private final PaymentRepository paymentRepository;
+
 	private final PaymentGatewayRouter paymentGatewayRouter;
 	private final PaymentMapper paymentMapper;
 	private final PaymentTransitionService paymentTransitionService;
+	private final OutboxEventPublisher eventPublisher;
 
 	@Override
 	@Transactional
 	public PaymentResponse initiate(UUID merchantId, PaymentInitRequest request) {
 
-		OrderRecord order = orderRepository.findByIdAndMerchantId(request.orderId(), merchantId)
+		// OrderRecord order = orderRepository.findByIdAndMerchantId(request.orderId(), merchantId)
+		// 		.orElseThrow(() -> new ResourceNotFoundException("order", request.orderId()));
+
+		OrderRecord order = orderRepository.findByIdAndMerchantIdForUpdate(request.orderId(), merchantId)
 				.orElseThrow(() -> new ResourceNotFoundException("order", request.orderId()));
 
 		if (order.getOrderStatus() != OrderStatus.CREATED && order.getOrderStatus() != OrderStatus.ATTEMPTED) {
@@ -83,15 +91,30 @@ public class PaymentServiceImpl implements PaymentService {
 		orderRepository.save(order);
 
 		 //TODO: send outbox kafka event
+
+		eventPublisher.publish(EventAggregateType.PAYMENT, payment.getId(), "PAYMENT_CREATED",
+                Map.of("orderId", order.getId().toString(),
+	 					"paymentId", payment.getId().toString(),
+                        "merchantId", merchantId.toString(),
+                        "paymentStatus", order.getOrderStatus().name(),
+                        "amountUnits", order.getAmount().getAmountUnits(),
+                        "amountCurrency", order.getAmount().getCurrency(),
+						"paymentMethod", payment.getPaymentMethod()
+                        )
+                ); 
 		
 		return paymentMapper.toResponse(payment);
 		
 	}
 
 	@Override
+	@Transactional
 	public PaymentResponse capture(UUID merchantId, UUID paymentId) {
 
-		Payment payment = paymentRepository.findByIdAndMerchantId(paymentId, merchantId)
+		// Payment payment = paymentRepository.findByIdAndMerchantId(paymentId, merchantId)
+		// 		.orElseThrow(() -> new ResourceNotFoundException("Payment", paymentId));
+
+		Payment payment = paymentRepository.findByIdAndMerchantIdForUpdate(paymentId, merchantId)
 				.orElseThrow(() -> new ResourceNotFoundException("Payment", paymentId));
 
 	//	payment.setPaymentStatus(PaymentStatus.CAPTURING); // TODO state-machine
@@ -115,8 +138,20 @@ public class PaymentServiceImpl implements PaymentService {
 			payment.setErrorDescription(failure.errorDescription());
 			log.warn("Payment capture failed, paymentID: {}", paymentId);
 		}
-		
+
+		//outbox event
 		payment = paymentRepository.save(payment);
+		eventPublisher.publish(EventAggregateType.PAYMENT, payment.getId(), "PAYMENT_STATUS_CHANGED",
+                Map.of("orderId", payment.getOrder().getId().toString(),
+	 					"paymentId", payment.getId().toString(),
+                        "merchantId", merchantId.toString(),
+                        "paymentStatus", payment.getPaymentStatus().name(),
+                        "amountUnits", payment.getAmount().getAmountUnits(),
+                        "amountCurrency", payment.getAmount().getCurrency(),
+						"paymentMethod", payment.getPaymentMethod()
+                        )
+                ); 
+
 		return paymentMapper.toResponse(payment);
 	}
 
@@ -125,9 +160,12 @@ public class PaymentServiceImpl implements PaymentService {
 	public void resolveAuthorization(UUID paymentId, boolean approve, String bankRef, String errorCode,
 			String errorDescription) {
 		
-		Payment payment = paymentRepository.findById(paymentId)
+		// Payment payment = paymentRepository.findById(paymentId)
+        //       .orElseThrow(() -> new ResourceNotFoundException("Payment", paymentId));
+						
+		Payment payment = paymentRepository.findByIdForUpdate(paymentId)
               .orElseThrow(() -> new ResourceNotFoundException("Payment", paymentId));
-		
+
 		if (payment.getPaymentStatus() != PaymentStatus.AUTHORIZING) {
             log.warn("Payment is not in Authorizing state, paymentID: {}, status: {}", 
             		paymentId, payment.getPaymentStatus());
@@ -165,6 +203,17 @@ public class PaymentServiceImpl implements PaymentService {
         orderRepository.save(orderRecord);
         
         //TODO: send outbox kafka event
+
+		eventPublisher.publish(EventAggregateType.PAYMENT, payment.getId(), "PAYMENT_STATUS_CHANGED",
+                Map.of("orderId", payment.getOrder().getId().toString(),
+	 					"paymentId", payment.getId().toString(),
+                        "merchantId", payment.getMerchantId().toString(),
+                        "paymentStatus", payment.getPaymentStatus().name(),
+                        "amountUnits", payment.getAmount().getAmountUnits(),
+                        "amountCurrency", payment.getAmount().getCurrency(),
+						"paymentMethod", payment.getPaymentMethod()
+                        )
+                ); 
 	}
 
 }

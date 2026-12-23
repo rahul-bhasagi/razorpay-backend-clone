@@ -4,7 +4,6 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 import com.razorpay.common.entity.BaseEntity;
-import com.razorpay.common.enums.CardBrand;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

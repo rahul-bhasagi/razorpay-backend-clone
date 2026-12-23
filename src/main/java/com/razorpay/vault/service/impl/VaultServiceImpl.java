@@ -32,33 +32,34 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 @Slf4j
 public class VaultServiceImpl implements VaultService {
+
 	
 	private final CardTokenRepository cardTokenRepository;
-    private final VaultCardRepository vaultCardRepository;
-    private final BytesEncryptor dekEncrypter;
-    private final PaymentProcessorRouter paymentProcessorRouter;
+        private final VaultCardRepository vaultCardRepository;
+        private final BytesEncryptor dekEncrypter;
+        private final PaymentProcessorRouter paymentProcessorRouter;
 	
 	public TokenizeResponse tokenize(TokenizeRequest request, UUID merchantId) {
-		
-		String lastFour = request.pan().substring(request.pan().length() - 4);
-        String bin = request.pan().substring(0, 6);
-        CardBrand cardBrand = detectBrand(request.pan());
+
+	        String lastFour = request.pan().substring(request.pan().length() - 4);
+                String bin = request.pan().substring(0, 6);
+                CardBrand cardBrand = detectBrand(request.pan());
         
-        byte[] dek = KeyGenerators.secureRandom(32).generateKey();
-        byte[] encryptedPan = VaultEncryptionConfig.panEncrypter(dek)
+                byte[] dek = KeyGenerators.secureRandom(32).generateKey();
+                byte[] encryptedPan = VaultEncryptionConfig.panEncrypter(dek)
                 .encrypt(request.pan().getBytes(StandardCharsets.UTF_8));
-        byte[] encryptedDek = dekEncrypter.encrypt(dek);
+                byte[] encryptedDek = dekEncrypter.encrypt(dek);
 	
-        VaultCard vaultCard = vaultCardRepository.save(VaultCard.builder()
-                .brand(cardBrand)
-                .expiryYear(request.expiryYear().toString())
-                .expiryMonth(request.expiryMonth().toString())
-                .bin(bin)
-                .lastFour(lastFour)
-                .encryptedDek(encryptedDek)
-                .encryptedPan(encryptedPan)
-                .cardHolderName(request.cardHolderName())
-                .build());
+                VaultCard vaultCard = vaultCardRepository.save(VaultCard.builder()
+                        .brand(cardBrand)
+                        .expiryYear(request.expiryYear().toString())
+                        .expiryMonth(request.expiryMonth().toString())
+                        .bin(bin)
+                        .lastFour(lastFour)
+                        .encryptedDek(encryptedDek)
+                        .encryptedPan(encryptedPan)
+                        .cardHolderName(request.cardHolderName())
+                        .build());
         
 
         String token = "tok_" + RandomizerUtil.randomBase64(32);

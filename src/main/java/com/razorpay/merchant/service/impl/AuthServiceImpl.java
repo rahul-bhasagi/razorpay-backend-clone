@@ -38,7 +38,7 @@ public class AuthServiceImpl implements AuthService {
 	
 	
 	@Override
-//	@Transactional
+	@Transactional
 	public MerchantResponse signUp(MerchantSignUpRequest request) {
 
 		if (merchantRepository.existsByEmail(request.email())) {
